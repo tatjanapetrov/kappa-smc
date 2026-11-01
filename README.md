@@ -28,7 +28,8 @@ kappa-smc/
 │       └── estimation.py           # statistical model checking and result structures
 ├── models/                         # Kappa model definitions
 ├── experiments/                    # scripts for running and reproducing experiments
-│   └── reproduce_polymerization.py
+│   ├── reproduce_polymerization.py
+│   └── reproduce_consensus.py
 ├── results/                        # generated experimental results and plots
 │   └── polymerisation/
 ├── tests/                          # automated unit tests
@@ -145,6 +146,28 @@ python -m experiments.reproduce_polymerization --kappa-bin /path/to/kappa/bin --
 The experiment uses a simulation horizon of 10 time units and a default sampling period of 0.01. It estimates satisfaction probabilities for five chain-length thresholds and generates a CSV file and plots in `results/polymerisation/`.
 
 The plotted error bars correspond to a fixed tolerance of ±0.05, truncated to the interval [0, 1], following the convention reported in the paper.
+
+## Reproducing the consensus case study
+
+The repository includes a script to reproduce Figure 4c of the reference paper.
+
+From the repository root, run:
+
+```bash
+python -m experiments.reproduce_consensus --kappa-bin /path/to/kappa/bin
+```
+
+By default, the script evaluates nine property configurations for zealot counts from 0 to 40 per opinion, using a sampling period of 0.01. Results are written to `results/consensus/` as a CSV file and PNG/PDF plots.
+
+Progress is stored in `checkpoint.json`. Rerunning the same command restores cumulative success counts, skips completed zealot configurations, and continues unfinished configurations. Checkpoints are saved every 100 completed simulations, after each zealot configuration, and on a handled keyboard interruption.
+
+For a short smoke test:
+
+```bash
+python -m experiments.reproduce_consensus --kappa-bin /path/to/kappa/bin --runs 10 --zealots 0,20,40 --out results/consensus_smoke
+```
+
+Use a separate output directory for smoke tests to keep their checkpoints separate from the main experiment.
 
 ## Running tests
 

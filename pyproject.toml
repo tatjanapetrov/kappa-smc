@@ -11,6 +11,7 @@ dependencies = [
     "numpy",
     "matplotlib",
     "kappy; sys_platform != 'win32'",
+    "tqdm",
 ]
 
 [project.optional-dependencies]

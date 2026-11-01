@@ -1,33 +1,33 @@
-%var: dec_y 0.01
-%var: dec_x 0.01
+%var: 'dec_y' 0.01
+%var: 'dec_x' 0.01
 %var: 'decision_distance' 9
 %var: 'minimal_consensus' .50
-%var: ZX 24
-%var: ZY 24
+%var: 'ZX' 24
+%var: 'ZY' 24
 
 %agent: A(a{u, y, x})
 %agent: Z(z{y, x})
 
-'y_undecided' A(a{x}), A(a{y})-> A(a{x}), A(a{u}) @ dec_x
-'x_undecided' A(a{x}), A(a{y})-> A(a{u}), A(a{y}) @ dec_y
-'decide_x' A(a{x}), A(a{u})-> A(a{x}), A(a{x}) @ dec_x
-'decide_y' A(a{y}), A(a{u})-> A(a{y}), A(a{y}) @ dec_y
-'stubborn_x_1' A(a{y}), Z(z{x})-> A(a{u}), Z(z{x}) @ dec_x
-'stubborn_x_2' A(a{u}), Z(z{x})-> A(a{x}), Z(z{x}) @ dec_x
-'stubborn_y_1' A(a{x}), Z(z{y})-> A(a{u}), Z(z{y}) @ dec_y
-'stubborn_y_2' A(a{u}), Z(z{y})-> A(a{y}), Z(z{y}) @ dec_y
+'y_undecided' A(a{x}), A(a{y})-> A(a{x}), A(a{u}) @ 'dec_x'
+'x_undecided' A(a{x}), A(a{y})-> A(a{u}), A(a{y}) @ 'dec_y'
+'decide_x' A(a{x}), A(a{u})-> A(a{x}), A(a{x}) @ 'dec_x'
+'decide_y' A(a{y}), A(a{u})-> A(a{y}), A(a{y}) @ 'dec_y'
+'stubborn_x_1' A(a{y}), Z(z{x})-> A(a{u}), Z(z{x}) @ 'dec_x'
+'stubborn_x_2' A(a{u}), Z(z{x})-> A(a{x}), Z(z{x}) @ 'dec_x'
+'stubborn_y_1' A(a{x}), Z(z{y})-> A(a{u}), Z(z{y}) @ 'dec_y'
+'stubborn_y_2' A(a{u}), Z(z{y})-> A(a{y}), Z(z{y}) @ 'dec_y'
 
-%obs: X |A(a{x})| + |Z(z{x})|
-%obs: Zx |Z(z{x})|
-%obs: Zy |Z(z{y})|
-%obs: Y |A(a{y})| + |Z(z{y})|
-%obs: U |A(a{u})|
+%obs: 'X' |A(a{x})| + |Z(z{x})|
+%obs: 'Zx' |Z(z{x})|
+%obs: 'Zy' |Z(z{y})|
+%obs: 'Y' |A(a{y})| + |Z(z{y})|
+%obs: 'U' |A(a{u})|
 
 %init: 0 A(a{u})
-%init: 50-ZX A(a{x})
-%init: 50-ZY A(a{y})
-%init: ZX Z(z{x})
-%init: ZY Z(z{y})
+%init: 50-'ZX' A(a{x})
+%init: 50-'ZY' A(a{y})
+%init: 'ZX' Z(z{x})
+%init: 'ZY' Z(z{y})
 
 %var: 'size_dec_x' |A(a{x})| + |Z(z{x})|
 %var: 'size_dec_y' |A(a{y})| + |Z(z{y})|

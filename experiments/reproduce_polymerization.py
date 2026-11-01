@@ -2,7 +2,7 @@
 """Reproduce Figure 4a using models/polimerisation.ka and src.KappaSMC.
 
 Run from the repository root:
-    python reproduce_polymerization.py --kappa-bin /path/to/kappa/bin
+    python -m experiments.reproduce_polymerization.py --kappa-bin /path/to/kappa/bin
 
 Requires numpy, matplotlib, kappy and the KaSim executables.
 """
@@ -19,7 +19,6 @@ import numpy as np
 from kappa_smc.bltl import AP, BLTLMonitor, F_leq
 from kappa_smc.estimation import KappaSMC, hoeffding_sample_size
 from kappa_smc.simulation import KappaSimulator, SimulationConfig
-
 
 ROOT = Path(__file__).resolve().parent.parent
 

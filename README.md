@@ -148,13 +148,14 @@ The plotted error bars correspond to a fixed tolerance of ±0.05, truncated to t
 
 ## Running tests
 
-Run the unit tests from the repository root:
+From the repository root, install the development dependencies and run the tests:
 
 ```bash
+python -m pip install -e ".[dev]"
 python -m pytest -q tests/
 ```
 
-The tests cover BLTL monitoring, Kappa instrumentation, and simulation result processing. They do not require running KaSim.
+The tests cover BLTL monitoring, Kappa instrumentation, and simulation result processing. They do not run KaSim. Kappy must still be importable in the selected environment.
 
 ## Cite us
 

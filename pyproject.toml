@@ -13,5 +13,8 @@ dependencies = [
     "kappy; sys_platform != 'win32'",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest"]
+
 [tool.setuptools.packages.find]
 where = ["src"]

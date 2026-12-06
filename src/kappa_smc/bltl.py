@@ -1,8 +1,17 @@
-from dataclasses import dataclass
-from typing import Optional
-import numpy as np
 import ast
 import re
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class TemporalParameter:
+    name: str
+
+TemporalBound = int | TemporalParameter
+
 
 # BLTL AST nodes
 class Formula:
@@ -13,7 +22,7 @@ class AP(Formula):
     # Before binding: idx=None and name="I<2"
     # After binding:  idx is 0..m-1 matching ap_vals columns
     name: str
-    idx: Optional[int] = None
+    idx: int | None = None
 
 @dataclass(frozen=True)
 class Not(Formula):
@@ -31,17 +40,17 @@ class Or(Formula):
 
 @dataclass(frozen=True)
 class G_leq(Formula):
-    bound: int
+    bound: TemporalBound
     phi: Formula
 
 @dataclass(frozen=True)
 class F_leq(Formula):
-    bound: int
+    bound: TemporalBound
     phi: Formula
 
 @dataclass(frozen=True)
-class Until_leq(Formula):
-    bound: int
+class U_leq(Formula):
+    bound: TemporalBound
     left: Formula
     right: Formula
 
@@ -125,7 +134,7 @@ class BLTLMonitor:
         elif isinstance(formula, F_leq):
             result = self._evaluate_finally(formula)
 
-        elif isinstance(formula, Until_leq):
+        elif isinstance(formula, U_leq):
             result = self._evaluate_until(formula)
 
         else:
@@ -206,7 +215,7 @@ class BLTLMonitor:
 
         return result
 
-    def _evaluate_until(self,formula: Until_leq) -> np.ndarray:
+    def _evaluate_until(self,formula: U_leq) -> np.ndarray:
         left = self.evaluate(formula.left)
         right = self.evaluate(formula.right)
 
@@ -251,12 +260,21 @@ def parse_formula(formula_str: str):
     """
     Parse a formula string like:
       F_leq(50, AP("I<2"))
-      G_leq(50, F_leq(20, AP("R>10")))
-      And(F_leq(10, AP("I>10")), F_leq(50, AP("I<2")))
+      G_leq("h", F_leq(20, AP("R>10")))
+      And(F_leq(10, AP("I>10")), F_leq("t", AP("I<2")))
 
-    Allowed constructors: AP, Not, And, Or, G_leq, F_leq, Until_leq
+    Allowed constructors: AP, Not, And, Or, G_leq, F_leq, U_leq
     """
-    allowed = {"AP", "Not", "And", "Or", "G_leq", "F_leq", "Until_leq"}
+    allowed = {"AP", "Not", "And", "Or", "G_leq", "F_leq", "U_leq"}
+    
+    def parse_temporal_bound(value) -> TemporalBound:
+        if type(value) is int:
+            return value
+        
+        if isinstance(value, str) and value.isidentifier():
+            return TemporalParameter(name=value)
+        
+        raise TypeError(f"Invalid temporal bound: {type(value).__name__}")
 
     def conv(node):
         if isinstance(node, ast.Constant):
@@ -285,13 +303,13 @@ def parse_formula(formula_str: str):
                 return Or(args[0], args[1])
 
             if fname == "G_leq":
-                return G_leq(int(args[0]), args[1])
+                return G_leq(parse_temporal_bound(args[0]), args[1])
 
             if fname == "F_leq":
-                return F_leq(int(args[0]), args[1])
+                return F_leq(parse_temporal_bound(args[0]), args[1])
 
-            if fname == "Until_leq":
-                return Until_leq(int(args[0]), args[1], args[2])
+            if fname == "U_leq":
+                return U_leq(parse_temporal_bound(args[0]), args[1], args[2])
 
         raise ValueError(f"Unsupported syntax: {ast.dump(node)}")
 
@@ -299,112 +317,160 @@ def parse_formula(formula_str: str):
     return conv(tree.body)
 
 
+
 # Formula traversal utilities
+
+def _walk_formula(formula: Formula) -> Iterator[Formula]:
+    """Traverse the formula AST in depth-first pre-order."""
+    stack = [formula]
+
+    while stack:
+        node = stack.pop()
+
+        yield node
+
+        if isinstance(node, AP):
+            continue
+
+        elif isinstance(node, (Not, G_leq, F_leq)):
+            stack.append(node.phi)
+
+        elif isinstance(node, (And, Or, U_leq)):
+            stack.append(node.right)
+            stack.append(node.left)
+
+        else:
+            raise TypeError(f"Unsupported formula node: {type(node).__name__}")
+        
+
+def _transform_formula(formula: Formula, transform: Callable[[Formula], Formula]) -> Formula:
+    """
+    Recursively transform the formula AST in post-order,
+    applying the transformation to each node after its children.
+    """
+    if isinstance(formula, AP):
+        return transform(formula)
+
+    if isinstance(formula, (Not, G_leq, F_leq)):
+        node = replace(
+            formula,
+            phi=_transform_formula(formula.phi, transform),
+        )
+        return transform(node)
+
+    if isinstance(formula, (And, Or, U_leq)):
+        node = replace(
+            formula,
+            left=_transform_formula(formula.left, transform),
+            right=_transform_formula(formula.right, transform),
+        )
+        return transform(node)
+
+    raise TypeError(f"Unsupported formula node: {type(formula).__name__}")
+
 
 def extract_atomic_propositions(formula: Formula) -> list[str]:
     """
     Extract the atomic propositions occurring in a formula.
 
-    Duplicate propositions are removed while preserving the order
-    of their first occurrence.
+    Duplicate propositions are removed while preserving
+    the order of their first occurrence.
     """
-    found: list[str] = []
+    return list(dict.fromkeys(
+        node.name
+        for node in _walk_formula(formula)
+        if isinstance(node, AP)
+    ))
 
-    def visit(node: Formula) -> None:
-        if isinstance(node, AP):
-            found.append(node.name)
-            return
+def extract_temporal_parameters(formula: Formula) -> list[str]:
+    """
+    Extract the symbolic temporal parameters occurring in a formula.
 
-        if isinstance(node, Not):
-            visit(node.phi)
-            return
-
-        if isinstance(node, (And, Or)):
-            visit(node.left)
-            visit(node.right)
-            return
-
-        if isinstance(node, (G_leq, F_leq)):
-            visit(node.phi)
-            return
-
-        if isinstance(node, Until_leq):
-            visit(node.left)
-            visit(node.right)
-            return
-
-        raise TypeError(
-            f"Unsupported formula node: {type(node).__name__}"
-        )
-
-    visit(formula)
-
-    unique: list[str] = []
-    seen: set[str] = set()
-
-    for proposition in found:
-        if proposition not in seen:
-            seen.add(proposition)
-            unique.append(proposition)
-
-    return unique
+    Duplicate parameters are removed while preserving
+    the order of their first occurrence.
+    """
+    return list(dict.fromkeys(
+        node.bound.name
+        for node in _walk_formula(formula)
+        if isinstance(node, (G_leq, F_leq, U_leq))
+        and isinstance(node.bound, TemporalParameter)
+    ))
 
 
 def bind_ap_indices(formula: Formula, atomic_propositions: list[str]) -> Formula:
     """
-    Return a copy of the formula where each AP is associated with
-    the index of the corresponding column in the monitoring matrix.
+    Return a copy of the formula where each AP is associated
+    with the corresponding column in the monitoring matrix.
     """
-    index_by_name = {
-        proposition: idx
-        for idx, proposition in enumerate(atomic_propositions)
-    }
+    index_by_name = {proposition: idx for idx, proposition in enumerate(atomic_propositions)}
 
-    def bind(node: Formula) -> Formula:
-        if isinstance(node, AP):
+    def transform(node: Formula) -> Formula:
+        if not isinstance(node, AP):
+            return node
+
+        try:
+            idx = index_by_name[node.name]
+        except KeyError as error:
+            raise ValueError(f"Atomic proposition {node.name!r} was not registered.") from error
+
+        return replace(node, idx=idx)
+
+    return _transform_formula(formula, transform)
+
+def bind_temporal_parameters(formula: Formula, parameters: dict[str, int]) -> Formula:
+    """
+    Return a copy of the formula where each symbolic temporal
+    parameter is replaced by its assigned integer value.
+
+    All temporal parameters occurring in the formula must
+    have an assigned non-negative integer value.
+    """
+
+    def transform(node: Formula) -> Formula:
+        if not isinstance(node, (G_leq, F_leq, U_leq)):
+            return node
+
+        bound = node.bound
+
+        if isinstance(bound, TemporalParameter):
             try:
-                idx = index_by_name[node.name]
+                bound = parameters[bound.name]
             except KeyError as error:
-                raise ValueError(
-                    f"Atomic proposition {node.name!r} was not registered."
-                ) from error
+                raise ValueError(f"Temporal parameter {bound.name!r} has not been assigned a value.") from error
 
-            return AP(name=node.name,idx=idx)
+        return replace(node, bound=_validate_numeric_bound(bound))
 
-        if isinstance(node, Not):
-            return Not(phi=bind(node.phi))
-
-        if isinstance(node, And):
-            return And(left=bind(node.left),right=bind(node.right))
-
-        if isinstance(node, Or):
-            return Or(left=bind(node.left),right=bind(node.right))
-
-        if isinstance(node, G_leq):
-            return G_leq(bound=node.bound,phi=bind(node.phi))
-
-        if isinstance(node, F_leq):
-            return F_leq(bound=node.bound,phi=bind(node.phi))
-
-        if isinstance(node, Until_leq):
-            return Until_leq(bound=node.bound,left=bind(node.left),right=bind(node.right))
-
-        raise TypeError(f"Unsupported formula node: {type(node).__name__}")
-
-    return bind(formula)
+    return _transform_formula(formula, transform)
 
 
-def formula_horizon(formula: Formula) -> float:
+def formula_horizon(formula: Formula) -> int:
     """
     Compute the minimum trace horizon needed to evaluate the formula
     at the initial time.
+
+    All symbolic temporal parameters must be bound before
+    computing the horizon.
 
     Examples:
         F<=50 AP       -> horizon 50
         F<=35 G<=40 AP -> horizon 75
     """
+
+    def check_bound(bound: TemporalBound) -> int:
+        if isinstance(bound, TemporalParameter):
+            raise TypeError(f"Temporal parameter {bound.name!r} is unbound. "
+                "Bind all temporal parameters before computing the formula horizon.")
+
+        if type(bound) is not int:
+            raise TypeError(f"Temporal bounds must be integers, got {bound!r}.")
+
+        if bound < 0:
+            raise ValueError(f"Temporal bounds must be non-negative, got {bound}.")
+
+        return bound
+    
     if isinstance(formula, AP):
-        return 0.0
+        return 0
 
     if isinstance(formula, Not):
         return formula_horizon(formula.phi)
@@ -417,13 +483,13 @@ def formula_horizon(formula: Formula) -> float:
 
     if isinstance(formula, (G_leq, F_leq)):
         return (
-            formula.bound
+            check_bound(formula.bound)
             + formula_horizon(formula.phi)
         )
 
-    if isinstance(formula, Until_leq):
+    if isinstance(formula, U_leq):
         return (
-            formula.bound
+            check_bound(formula.bound)
             + max(
                 formula_horizon(formula.left),
                 formula_horizon(formula.right),
@@ -433,3 +499,14 @@ def formula_horizon(formula: Formula) -> float:
     raise TypeError(
         f"Unsupported formula node: {type(formula).__name__}"
     )
+
+
+def _validate_numeric_bound(value: object) -> int:
+    """Validate a concrete temporal bound."""
+    if type(value) is not int:
+        raise TypeError(f"Temporal bounds must be integers, got {value!r}.")
+
+    if value < 0:
+        raise ValueError(f"Temporal bounds must be non-negative, got {value}.")
+
+    return value

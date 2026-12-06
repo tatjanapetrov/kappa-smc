@@ -109,7 +109,7 @@ And(phi, psi)
 Or(phi, psi)
 F_leq(bound, phi)
 G_leq(bound, phi)
-Until_leq(bound, phi, psi)
+U_leq(bound, phi, psi)
 ```
 
 Examples:

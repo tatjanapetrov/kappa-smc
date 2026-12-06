@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from kappa_smc.bltl import (
-    AP, And, BLTLMonitor, F_leq, G_leq, Not, Or, Until_leq,
+    AP, And, BLTLMonitor, F_leq, G_leq, Not, Or, U_leq,
     bind_ap_indices, extract_atomic_propositions, formula_horizon, parse_formula,
 )
 
@@ -82,27 +82,27 @@ def test_until_succeeds_when_left_holds_before_right():
     m = monitor([0, 1, 2, 3],
                 [True, True, False, False],
                 [False, False, True, False])
-    assert m.holds(Until_leq(2, P, Q)) is True
+    assert m.holds(U_leq(2, P, Q)) is True
 
 
 def test_until_fails_if_left_becomes_false_before_witness():
     m = monitor([0, 1, 2, 3],
                 [True, False, True, False],
                 [False, False, True, False])
-    assert m.holds(Until_leq(2, P, Q)) is False
+    assert m.holds(U_leq(2, P, Q)) is False
 
 
 def test_until_right_true_immediately_does_not_require_left():
     m = monitor([0, 1], [False, False], [True, False])
-    assert m.holds(Until_leq(0, P, Q)) is True
+    assert m.holds(U_leq(0, P, Q)) is True
 
 
 def test_until_deadline_exclusion():
     m = monitor([0, 1, 2, 3],
                 [True, True, True, True],
                 [False, False, False, True])
-    assert m.holds(Until_leq(2, P, Q)) is False
-    assert m.holds(Until_leq(3, P, Q)) is True
+    assert m.holds(U_leq(2, P, Q)) is False
+    assert m.holds(U_leq(3, P, Q)) is True
 
 
 def test_nested_eventually_globally_success():

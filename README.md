@@ -11,6 +11,8 @@ Given a Kappa model and a bounded linear temporal logic (BLTL) property, the fra
 5. estimates its satisfaction probability from independent simulation runs;
 6. reports a Wilson confidence interval for the estimated probability.
 
+The framework also supports temporal parameter sweeps over parametric BLTL properties, estimating satisfaction probabilities for multiple temporal bound configurations using shared stochastic trajectories.
+
 The repository includes examples from systems biology and collective decision-making.
 
 ## Repository structure
@@ -127,11 +129,57 @@ Examples:
 )
 ```
 
+Temporal bounds can be non-negative integers or symbolic parameter names written as quoted strings (e.g., `"t"` or `"h"`). For example:
+
+```python
+'F_leq("t", G_leq("h", AP("I<2")))'
+```
+
 Atomic propositions currently consist of:
 
 - the name of a Kappa algebraic variable;
 - a strict comparison operator, `<` or `>`;
 - an integer threshold.
+
+## Temporal parameter sweeps
+
+The framework supports parametric BLTL properties, where temporal bounds can be specified as symbolic parameters. For example:
+
+```python
+'F_leq("t", G_leq("h", AP("X>50")))'
+```
+
+Given a domain of distinct non-negative integers for each parameter, the framework evaluates the property over the Cartesian product of the specified domains.
+
+All parameter configurations are evaluated on the same set of stochastic trajectories, simulated up to the maximum horizon required by the instantiated formulas. This avoids running a separate set of simulations for each configuration.
+
+```python
+prepared = smc.prepare_sweep(
+    model_path=model_path,
+    formula_source='F_leq("t", G_leq("h", AP("X>50")))',
+    parameters={
+        "t": range(10, 41, 10),
+        "h": range(5, 21, 5),
+    },
+)
+
+result = smc.run_sweep(prepared, config)
+```
+
+The resulting `SMCSweepResult` provides the estimated probabilities (`estimated_probabilities`), their arrangement on the Cartesian grid (`probability_grid`), and pointwise Wilson confidence intervals (`confidence_intervals`). Individual probabilities can also be accessed by parameter assignment, e.g., `result.get_probability(t=20, h=10)`.
+
+Sweeps over an arbitrary number of temporal parameters are supported. Built-in visualization is available for:
+
+- **one parameter:** line plot with confidence intervals.
+- **two parameters:** heatmap of satisfaction probabilities.
+
+```python
+fig, ax = result.plot()
+```
+
+Sweeps with more than two parameters are supported by the estimation procedure, but not by the plotting method. Since configurations share trajectories, their estimates may be correlated; the Wilson intervals are pointwise rather than simultaneous confidence intervals for the entire grid.
+
+For complete executable examples, see the [demonstration notebook](notebooks/demonstration.ipynb).
 
 ## Reproducing the polymerization case study
 

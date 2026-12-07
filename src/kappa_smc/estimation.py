@@ -311,6 +311,69 @@ class SMCSweepResult:
 
         return self.successes[index] / self.runs
 
+    def plot(self, *, title: str = "Parameter sweep"):
+        """
+        Plot estimated satisfaction probabilities over the parameter grid.
+
+        One parameter: line plot with Wilson confidence intervals.
+        Two parameters: heatmap.
+
+        Returns
+        fig, ax: Matplotlib figure and axes.
+        """
+        n_params = len(self.parameter_names)
+
+        if n_params == 1:
+            name = self.parameter_names[0]
+            x = np.asarray(self.parameter_values[0])
+            y = self.estimated_probabilities
+
+            intervals = self.confidence_intervals
+            errors = np.vstack((y - intervals[:, 0], intervals[:, 1] - y))
+
+            fig, ax = plt.subplots(figsize=(7, 4.5))
+
+            ax.errorbar(x, y, yerr=errors, fmt="-o", capsize=3)
+
+            ax.set_xlabel(name)
+            ax.set_ylabel("Estimated satisfaction probability")
+            ax.set_ylim(0, 1)
+            ax.grid(alpha=0.3)
+
+        elif n_params == 2:
+            x_name, y_name = self.parameter_names
+            x_values, y_values = self.parameter_values
+
+            # probability_grid axes follow parameter_names order.
+            probabilities = self.probability_grid.T
+
+            fig, ax = plt.subplots(figsize=(7, 5))
+
+            im = ax.imshow(
+                probabilities,
+                origin="lower",
+                aspect="auto",
+                vmin=0,
+                vmax=1,
+                cmap="viridis",
+            )
+
+            ax.set_xticks(range(len(x_values)), x_values)
+            ax.set_yticks(range(len(y_values)), y_values)
+
+            ax.set_xlabel(x_name)
+            ax.set_ylabel(y_name)
+
+            fig.colorbar(im, ax=ax, label="Estimated satisfaction probability")
+
+        else:
+            raise ValueError("Plotting supports sweeps with one or two parameters.")
+
+        ax.set_title(title)
+        fig.tight_layout()
+
+        return fig, ax
+
     
 # Complete Kappa SMC workflow
 class KappaSMC:
